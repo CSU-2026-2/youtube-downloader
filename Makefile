@@ -1,7 +1,7 @@
 SERVICES := gateway jobs downloader
 PROTO    := api/proto/jobs/v1/jobs.proto
 
-.PHONY: proto test vet build up down
+.PHONY: proto test vet build images up down
 
 ## proto: перегенерировать gRPC-код (нужны protoc, protoc-gen-go, protoc-gen-go-grpc)
 proto:
@@ -27,3 +27,7 @@ up:
 
 down:
 	docker compose -f deploy/local/docker-compose.yml down -v
+
+## images: собрать Docker-образы всех сервисов локально
+images:
+	@for s in $(SERVICES); do docker build --target $$s -t ytmp3-$$s:local . || exit 1; done

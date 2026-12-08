@@ -7,7 +7,9 @@ import (
 	"net"
 	"os"
 	"runtime/debug"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/segmentio/kafka-go"
@@ -61,6 +63,7 @@ func run(log *slog.Logger) error {
 	}
 	store := jobs.NewS3Store(s3c)
 
+	var ready atomic.Bool
 	lis, err := net.Listen("tcp", grpcAddr)
 	if err != nil {
 		return err
@@ -70,7 +73,7 @@ func run(log *slog.Logger) error {
 	hs.SetServingStatus(livenessService, healthpb.HealthCheckResponse_SERVING)
 
 	srv := grpc.NewServer(
-		grpc.ChainUnaryInterceptor(recoverInterceptor(log), logInterceptor(log)),
+		grpc.ChainUnaryInterceptor(recoverInterceptor(log), readyInterceptor(&ready), logInterceptor(log)),
 		grpc.KeepaliveParams(keepalive.ServerParameters{MaxConnectionAge: 5 * time.Minute}),
 	)
 	healthpb.RegisterHealthServer(srv, hs)
@@ -116,6 +119,7 @@ func run(log *slog.Logger) error {
 	}()
 
 	hs.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+	ready.Store(true)
 	log.Info("jobs service ready")
 
 	select {
@@ -165,6 +169,15 @@ func watchReadiness(ctx context.Context, store jobs.Store, hs *health.Server, lo
 				hs.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
 			}
 		}
+	}
+}
+
+func readyInterceptor(ready *atomic.Bool) grpc.UnaryServerInterceptor {
+	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
+		if !ready.Load() && strings.HasPrefix(info.FullMethod, "/jobs.v1.") {
+			return nil, status.Error(codes.Unavailable, "service is starting")
+		}
+		return h(ctx, req)
 	}
 }
 

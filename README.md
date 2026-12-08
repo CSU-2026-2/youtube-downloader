@@ -23,6 +23,8 @@ internal/youtube/ валидация ссылок YouTube
 internal/retry/   повторы с экспоненциальной задержкой
 internal/config/  чтение настроек из переменных окружения
 deploy/local/     docker-compose и переменные для локальной разработки
+Dockerfile        образы всех сервисов (targets: gateway, jobs, downloader)
+.github/workflows CI: тесты, сборка и публикация образов в GHCR
 ```
 
 ## Локальный запуск
@@ -53,6 +55,42 @@ go run ./cmd/downloader
 ```bash
 JWT_SECRET=local-dev-secret-local-dev-secret-123 go run ./cmd/gateway
 ```
+
+## Docker-образы
+
+Один `Dockerfile`, по target на сервис:
+
+| Образ | База | Содержимое |
+|---|---|---|
+| `gateway`, `jobs` | `distroless/static:nonroot` | статический Go-бинарник, ~25 МБ |
+| `downloader` | `python:3.13-slim` | бинарник + yt-dlp + ffmpeg/ffprobe (static) + deno (JS-рантайм, нужен yt-dlp для YouTube) |
+
+Все контейнеры работают не от root и совместимы с `readOnlyRootFilesystem`
+(downloader пишет только в `/tmp` и `/work` — в Kubernetes это `emptyDir`).
+
+```bash
+make images                      # собрать все образы локально
+docker build --target downloader --build-arg YTDLP_VERSION=2026.12.06 .   # зафиксировать версию yt-dlp
+```
+
+## CI/CD
+
+`.github/workflows/ci.yml`:
+
+1. **test** — `gofmt`, `go vet`, `go test -race` с покрытием (итог в summary запуска).
+2. **image** — матрица по трём сервисам: сборка образа с кэшем GitHub Actions,
+   публикация в GHCR (на pull request только сборка, без публикации).
+
+Образы:
+
+```
+ghcr.io/csu-2026-2/youtube-downloader-gateway
+ghcr.io/csu-2026-2/youtube-downloader-jobs
+ghcr.io/csu-2026-2/youtube-downloader-downloader
+```
+
+Теги: `sha-<короткий хеш>` (неизменяемый, его использует деплой), `latest` для
+`main`, `X.Y.Z` для git-тегов `vX.Y.Z`.
 
 ## Сервисы
 

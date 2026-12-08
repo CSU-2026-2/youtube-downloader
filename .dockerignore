@@ -1,6 +1,8 @@
 .git
+.github
 bin
 docs
 deploy
 *.md
 .env*
+Dockerfile
