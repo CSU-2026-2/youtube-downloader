@@ -78,6 +78,8 @@ Kafka и обрабатываются одной репликой jobs посл�
 | liveness / readiness / startup probes | все сервисы |
 | HPA | gateway, jobs (по CPU); downloader через KEDA (по lag Kafka) |
 | Retry + Circuit Breaker | gateway → jobs (gRPC) |
+| Fallback на последний известный статус | gateway, если jobs недоступен |
+| Rate limit по IP | gateway |
 | Retry с backoff при подключении | Kafka, S3 |
 | At-least-once + идемпотентность | обработка событий Kafka |
 | PodDisruptionBudget, ≥2 реплики | gateway, jobs |

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ytmp3 — YouTube в MP3</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="head">
+      <h1><span class="logo">yt</span>mp3</h1>
+      <p class="lead">Вставьте ссылку на ролик YouTube — получите MP3.</p>
+    </header>
+
+    <form id="form" class="card form" autocomplete="off">
+      <input id="url" name="url" type="url" required
+             placeholder="https://www.youtube.com/watch?v=…" aria-label="Ссылка на YouTube">
+      <select id="bitrate" name="bitrate" aria-label="Качество">
+        <option value="320" selected>320 kbps</option>
+        <option value="256">256 kbps</option>
+        <option value="192">192 kbps</option>
+        <option value="128">128 kbps</option>
+      </select>
+      <button id="submit" type="submit">Конвертировать</button>
+    </form>
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <section id="current" class="card job" hidden></section>
+
+    <section class="history">
+      <h2>Мои конвертации</h2>
+      <ul id="history" class="list"></ul>
+      <p id="empty" class="muted">Здесь появятся ваши файлы.</p>
+    </section>
+
+    <footer class="foot muted">Файлы хранятся ограниченное время</footer>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -12,6 +12,7 @@
 api/proto/        gRPC-контракт (jobs.v1)
 gen/              сгенерированный Go-код из proto (коммитится)
 cmd/<service>/    точки входа сервисов (gateway, jobs, downloader)
+internal/gateway/ HTTP API, JWT, gRPC-клиент с retry/circuit breaker, веб-интерфейс
 internal/jobs/    логика сервиса jobs: задачи, кэш, gRPC, обработка статусов
 internal/downloader/ воркер: yt-dlp + ffmpeg, загрузка в S3, события статуса
 internal/httpx/   HTTP health-проверки (/healthz, /readyz)
@@ -47,7 +48,58 @@ set -a; . deploy/local/jobs.env.example; set +a
 go run ./cmd/downloader
 ```
 
+Запуск gateway (третий терминал), затем откройте http://localhost:8080:
+
+```bash
+JWT_SECRET=local-dev-secret-local-dev-secret-123 go run ./cmd/gateway
+```
+
 ## Сервисы
+
+### gateway (HTTP :8080)
+
+Единственная точка входа снаружи: веб-интерфейс и REST API.
+
+| Метод | Путь | Описание |
+|---|---|---|
+| `POST` | `/api/v1/auth/token` | анонимный JWT (с действующим токеном — продление для того же пользователя) |
+| `POST` | `/api/v1/jobs` | `{"url": "...", "bitrate": 320}` → `202` задача или `200` готовая из кэша |
+| `GET` | `/api/v1/jobs` | последние задачи пользователя |
+| `GET` | `/api/v1/jobs/{id}` | статус и прогресс |
+| `GET` | `/api/v1/jobs/{id}/download` | `{"url": ...}` — временная ссылка на mp3 в S3 |
+| `GET` | `/healthz`, `/readyz`, `/metrics` | health-проверки и метрики Prometheus |
+
+Все `/api/v1/jobs*` требуют `Authorization: Bearer <token>`; пользователь видит
+только свои задачи.
+
+Устойчивость вызовов jobs:
+
+- **Таймаут** на каждую попытку (`JOBS_TIMEOUT`).
+- **Retry** с экспоненциальной задержкой для `Unavailable`, `DeadlineExceeded` и т.п.
+  Чтение — до `JOBS_ATTEMPTS` попыток, создание задачи — не более двух.
+- **Circuit breaker** (sony/gobreaker): открывается после 5 подряд неудач или при
+  ≥50% ошибок из 10+ запросов; пока открыт, gateway сразу отвечает `503` с
+  `Retry-After`, не нагружая jobs. Через `BREAKER_OPEN_TIMEOUT` пропускает пробные
+  запросы (half-open). Состояние — в метрике `ytmp3_jobs_circuit_breaker_state`.
+- **Fallback.** Если jobs недоступен, `GET /api/v1/jobs/{id}` отдаёт последнее известное
+  состояние из памяти с полем `"stale": true` и заголовком `X-Fallback: cache`.
+- Ошибки бизнес-логики (`NotFound`, `InvalidArgument`) не повторяются и breaker не открывают.
+- Клиент gRPC использует `round_robin`: в Kubernetes адрес jobs указывается как
+  `dns:///<headless-service>:9090`, и запросы распределяются по всем подам.
+
+| Переменная | По умолчанию | Описание |
+|---|---|---|
+| `HTTP_ADDR` | `:8080` | адрес HTTP |
+| `JWT_SECRET` | — | ключ подписи HS256, ≥32 байт (обязательно, из Secret) |
+| `TOKEN_TTL` | `168h` | срок жизни токена |
+| `JOBS_ADDR` | `localhost:9090` | адрес jobs |
+| `JOBS_TIMEOUT`, `JOBS_ATTEMPTS` | `3s`, `3` | таймаут попытки и число попыток |
+| `BREAKER_OPEN_TIMEOUT` | `15s` | сколько breaker остаётся открытым |
+| `RATE_LIMIT_RPS`, `RATE_LIMIT_BURST` | `1`, `10` | лимит на IP для выдачи токенов и создания задач |
+
+Безопасность: CSP, HSTS, `X-Frame-Options`, ограничение размера тела запроса,
+rate limit по IP (адрес клиента — последний в `X-Forwarded-For` от Envoy Gateway).
+
 
 ### jobs (gRPC :9090)
 

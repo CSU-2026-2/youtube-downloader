@@ -53,3 +53,10 @@ func List(key, def string) []string {
 	}
 	return out
 }
+
+func Float(key string, def float64) float64 {
+	if v, err := strconv.ParseFloat(String(key, ""), 64); err == nil {
+		return v
+	}
+	return def
+}
