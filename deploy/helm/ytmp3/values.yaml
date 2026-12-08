@@ -3,7 +3,7 @@ fullnameOverride: ytmp3
 image:
   registry: ghcr.io/csu-2026-2
   prefix: youtube-downloader
-  tag: sha-93d9d32
+  tag: sha-8287e0a
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
