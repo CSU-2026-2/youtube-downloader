@@ -23,7 +23,7 @@ flowchart LR
 |---|---|---|---|
 | **gateway** | Веб-интерфейс и публичный REST API, выдача JWT, rate limit, проверка ссылок | HTTP :8080 → gRPC-клиент | HPA по CPU |
 | **jobs** | Хранит состояние задач в S3, публикует команды в Kafka, принимает статусы, кэш готовых файлов, presigned-ссылки | gRPC :9090, Kafka producer/consumer | HPA по CPU |
-| **downloader** | Воркер: скачивает аудио через yt-dlp, кодирует в mp3 через ffmpeg, кладёт в S3 | Kafka consumer/producer, S3 | HPA по CPU (тяжёлая работа) |
+| **downloader** | Воркер: скачивает аудио через yt-dlp, кодирует в mp3 через ffmpeg, кладёт в S3 | Kafka consumer/producer, S3 | KEDA по отставанию consumer group (создаёт HPA) |
 
 Инфраструктура в namespace `team3-ns`: Kafka (KRaft, 1 брокер).
 S3 — внешний (s3.regru.cloud), секреты — OpenBao → External Secrets → Kubernetes Secret.
@@ -76,7 +76,7 @@ Kafka и обрабатываются одной репликой jobs посл�
 | Механизм | Где |
 |---|---|
 | liveness / readiness / startup probes | все сервисы |
-| HPA | gateway, jobs, downloader |
+| HPA | gateway, jobs (по CPU); downloader через KEDA (по lag Kafka) |
 | Retry + Circuit Breaker | gateway → jobs (gRPC) |
 | Retry с backoff при подключении | Kafka, S3 |
 | At-least-once + идемпотентность | обработка событий Kafka |
