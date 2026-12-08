@@ -1,0 +1,27 @@
+# бинарники
+/bin/
+*.exe
+*.test
+*.out
+coverage.*
+
+# секреты и локальные настройки — НИКОГДА не коммитить
+.env
+.env.*
+!.env.example
+*.kubeconfig
+kubeconfig*
+credentials*
+*.pem
+*.key
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# локальные скачанные файлы
+/tmp/
+*.mp3
+*.webm
+*.m4a

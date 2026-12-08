@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package jobs.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "ytmp3/gen/jobs/v1;jobsv1";
+
+// JobService — внутренний gRPC API сервиса jobs.
+// Вызывается только из gateway; наружу не публикуется.
+service JobService {
+  // Создаёт задачу на конвертацию и публикует событие в Kafka.
+  // Если такой же ролик с тем же битрейтом уже сконвертирован — возвращает готовую задачу (кэш).
+  rpc CreateJob(CreateJobRequest) returns (Job);
+  // Возвращает задачу по id (только владельцу).
+  rpc GetJob(GetJobRequest) returns (Job);
+  // Последние задачи пользователя.
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse);
+  // Временная (presigned) ссылка на mp3 в S3.
+  rpc GetDownloadURL(GetDownloadURLRequest) returns (GetDownloadURLResponse);
+}
+
+enum JobStatus {
+  JOB_STATUS_UNSPECIFIED = 0;
+  JOB_STATUS_QUEUED = 1;
+  JOB_STATUS_PROCESSING = 2;
+  JOB_STATUS_COMPLETED = 3;
+  JOB_STATUS_FAILED = 4;
+}
+
+message Job {
+  string id = 1;
+  string owner = 2;
+  string source_url = 3;
+  string video_id = 4;
+  int32 bitrate_kbps = 5;
+  JobStatus status = 6;
+  // 0..100, обновляется воркером downloader.
+  int32 progress = 7;
+  string title = 8;
+  int32 duration_sec = 9;
+  int64 size_bytes = 10;
+  string error = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message CreateJobRequest {
+  string owner = 1;
+  string source_url = 2;
+  // 128, 192, 256 или 320. 0 — значение по умолчанию (320).
+  int32 bitrate_kbps = 3;
+}
+
+message GetJobRequest {
+  string id = 1;
+  string owner = 2;
+}
+
+message ListJobsRequest {
+  string owner = 1;
+  int32 limit = 2;
+}
+
+message ListJobsResponse {
+  repeated Job jobs = 1;
+}
+
+message GetDownloadURLRequest {
+  string id = 1;
+  string owner = 2;
+}
+
+message GetDownloadURLResponse {
+  string url = 1;
+  string filename = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
