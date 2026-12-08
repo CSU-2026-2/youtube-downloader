@@ -26,8 +26,8 @@ jobs:
 
       - name: kubeconform
         run: |
-          docker run --rm -v "$PWD:/w" ghcr.io/yannh/kubeconform:latest \\
-            -strict -summary \\
-            -schema-location default \\
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \\
+          docker run --rm -v "$PWD:/w" ghcr.io/yannh/kubeconform:latest \
+            -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             /w/rendered.yaml
