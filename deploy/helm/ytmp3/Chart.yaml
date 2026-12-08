@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ytmp3
+description: YouTube to MP3 converter — gateway, jobs, downloader and Kafka
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

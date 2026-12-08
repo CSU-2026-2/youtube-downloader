@@ -1,0 +1,85 @@
+{{- $fn := include "ytmp3.fullname" . -}}
+{{- $ctx := dict "root" . "component" "downloader" -}}
+{{- $v := .Values.downloader -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-downloader
+  labels:
+    {{- include "ytmp3.componentLabels" $ctx | nindent 4 }}
+spec:
+  {{- if not $v.autoscaling.enabled }}
+  replicas: {{ $v.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
+  selector:
+    matchLabels:
+      {{- include "ytmp3.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ytmp3.componentLabels" $ctx | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      {{- include "ytmp3.podCommon" $ctx | nindent 6 }}
+      terminationGracePeriodSeconds: {{ $v.terminationGracePeriodSeconds }}
+      containers:
+        - name: downloader
+          image: {{ include "ytmp3.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8081
+          envFrom:
+            - configMapRef: {name: {{ $fn }}-config}
+            - secretRef: {name: {{ $fn }}-s3}
+          env:
+            - {name: HTTP_ADDR, value: ":8081"}
+            - {name: KAFKA_GROUP, value: downloader}
+            - {name: WORK_DIR, value: /work}
+            - {name: JOB_TIMEOUT, value: {{ $v.jobTimeout | quote }}}
+            - {name: MAX_VIDEO_DURATION, value: {{ $v.maxVideoDuration | quote }}}
+            - {name: FFMPEG_THREADS, value: "1"}
+            {{- with $v.proxy }}
+            - {name: YTDLP_PROXY, value: {{ . | quote }}}
+            {{- end }}
+            {{- if $v.cookies.enabled }}
+            - {name: YTDLP_COOKIES_FILE, value: /secrets/youtube/cookies.txt}
+            {{- end }}
+            - name: POD_NAME
+              valueFrom:
+                fieldRef: {fieldPath: metadata.name}
+          resources:
+            {{- toYaml $v.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            failureThreshold: 15
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+            failureThreshold: 4
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+            {{- if $v.cookies.enabled }}
+            - {name: youtube-cookies, mountPath: /secrets/youtube, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: work
+          emptyDir: {sizeLimit: {{ $v.workDirSizeLimit }}}
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}
+        {{- if $v.cookies.enabled }}
+        - name: youtube-cookies
+          secret: {secretName: {{ $fn }}-youtube-cookies}
+        {{- end }}

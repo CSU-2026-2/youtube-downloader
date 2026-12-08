@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ytmp3.fullname" . }}-config
+  labels:
+    {{- include "ytmp3.labels" . | nindent 4 }}
+data:
+  LOG_LEVEL: {{ .Values.logLevel | quote }}
+  KAFKA_BROKERS: {{ include "ytmp3.kafkaBootstrap" . | quote }}
+  KAFKA_PARTITIONS: {{ .Values.kafka.partitions | quote }}
+  KAFKA_REPLICATION_FACTOR: "1"
+  S3_ENDPOINT: {{ .Values.s3.endpoint | quote }}
+  S3_BUCKET: {{ .Values.s3.bucket | quote }}
+  S3_REGION: {{ .Values.s3.region | quote }}
+  S3_PREFIX: {{ .Values.s3.prefix | quote }}
+  S3_USE_SSL: {{ .Values.s3.useSSL | quote }}

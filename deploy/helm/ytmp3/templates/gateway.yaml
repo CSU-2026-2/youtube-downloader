@@ -1,0 +1,99 @@
+{{- $fn := include "ytmp3.fullname" . -}}
+{{- $ctx := dict "root" . "component" "gateway" -}}
+{{- $v := .Values.gateway -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-gateway
+  labels:
+    {{- include "ytmp3.componentLabels" $ctx | nindent 4 }}
+spec:
+  {{- if not $v.autoscaling.enabled }}
+  replicas: {{ $v.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      {{- include "ytmp3.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ytmp3.componentLabels" $ctx | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      {{- include "ytmp3.podCommon" $ctx | nindent 6 }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: gateway
+          image: {{ include "ytmp3.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - {name: HTTP_ADDR, value: ":8080"}
+            - {name: JOBS_ADDR, value: {{ printf "dns:///%s-jobs.%s.svc.cluster.local:9090" $fn .Release.Namespace | quote }}}
+            - {name: LOG_LEVEL, value: {{ .Values.logLevel | quote }}}
+            - {name: TOKEN_TTL, value: {{ $v.tokenTTL | quote }}}
+            - {name: RATE_LIMIT_RPS, value: {{ $v.rateLimit.rps | quote }}}
+            - {name: RATE_LIMIT_BURST, value: {{ $v.rateLimit.burst | quote }}}
+            - {name: BREAKER_OPEN_TIMEOUT, value: {{ $v.breakerOpenTimeout | quote }}}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: {name: {{ $fn }}-gateway, key: JWT_SECRET}
+          resources:
+            {{- toYaml $v.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            failureThreshold: 15
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fn }}-gateway
+  labels:
+    {{- include "ytmp3.componentLabels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "ytmp3.selector" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $fn }}-gateway
+  labels:
+    {{- include "ytmp3.componentLabels" $ctx | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ $v.gatewayRef.name }}
+      namespace: {{ $v.gatewayRef.namespace }}
+  hostnames:
+    - {{ $v.hostname | quote }}
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      backendRefs:
+        - name: {{ $fn }}-gateway
+          port: 80
+      timeouts:
+        request: 30s

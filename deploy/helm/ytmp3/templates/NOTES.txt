@@ -1,0 +1,5 @@
+ytmp3 {{ .Values.image.tag }} deployed to {{ .Release.Namespace }}.
+
+  https://{{ .Values.gateway.hostname }}
+
+  kubectl get pods,hpa,scaledobject,externalsecret -n {{ .Release.Namespace }}

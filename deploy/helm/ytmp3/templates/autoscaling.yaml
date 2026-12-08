@@ -1,0 +1,68 @@
+{{- $fn := include "ytmp3.fullname" . -}}
+{{- range $c := list "gateway" "jobs" }}
+{{- $v := index $.Values $c }}
+{{- if $v.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $fn }}-{{ $c }}
+  labels:
+    {{- include "ytmp3.componentLabels" (dict "root" $ "component" $c) | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $fn }}-{{ $c }}
+  minReplicas: {{ $v.autoscaling.minReplicas }}
+  maxReplicas: {{ $v.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $v.autoscaling.targetCPUUtilizationPercentage }}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - {type: Pods, value: 1, periodSeconds: 30}
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies:
+        - {type: Pods, value: 1, periodSeconds: 60}
+{{- end }}
+{{- end }}
+{{- with .Values.downloader.autoscaling }}
+{{- if .enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ $fn }}-downloader
+  labels:
+    {{- include "ytmp3.componentLabels" (dict "root" $ "component" "downloader") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ $fn }}-downloader
+  minReplicaCount: {{ .minReplicas }}
+  maxReplicaCount: {{ .maxReplicas }}
+  pollingInterval: {{ .pollingInterval }}
+  cooldownPeriod: {{ .cooldownPeriod }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 180
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: {{ include "ytmp3.kafkaBootstrap" $ | quote }}
+        consumerGroup: downloader
+        topic: ytmp3.download.requested
+        lagThreshold: {{ .lagThreshold | quote }}
+        offsetResetPolicy: earliest
+        allowIdleConsumers: "false"
+{{- end }}
+{{- end }}

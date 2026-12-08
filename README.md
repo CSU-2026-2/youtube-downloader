@@ -4,7 +4,8 @@
 в Kubernetes с Kafka, gRPC, Helm, Argo CD и Chaos Mesh.
 
 - Архитектура: [docs/architecture.md](docs/architecture.md)
-- Helm-чарты и GitOps: отдельный репозиторий `ytmp3-helm`
+- Развёртывание (Helm, Argo CD, секреты, квота): [docs/deploy.md](docs/deploy.md)
+- Сайт: https://team3.kubepractice.ru
 
 ## Структура
 
@@ -22,6 +23,7 @@ internal/s3x/     клиент S3
 internal/youtube/ валидация ссылок YouTube
 internal/retry/   повторы с экспоненциальной задержкой
 internal/config/  чтение настроек из переменных окружения
+deploy/helm/ytmp3 Helm-чарт всего приложения (сервисы, Kafka, секреты, HPA/KEDA, HTTPRoute)
 deploy/local/     docker-compose и переменные для локальной разработки
 Dockerfile        образы всех сервисов (targets: gateway, jobs, downloader)
 .github/workflows CI: тесты, сборка и публикация образов в GHCR
@@ -91,6 +93,9 @@ ghcr.io/csu-2026-2/youtube-downloader-downloader
 
 Теги: `sha-<короткий хеш>` (неизменяемый, его использует деплой), `latest` для
 `main`, `X.Y.Z` для git-тегов `vX.Y.Z`.
+
+3. **deploy** — после публикации образов записывает тег `sha-<хеш>` в
+   `deploy/helm/ytmp3/values.yaml` и коммитит в `main`; Argo CD синхронизирует кластер.
 
 ## Сервисы
 

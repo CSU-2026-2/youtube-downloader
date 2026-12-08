@@ -1,0 +1,33 @@
+name: helm
+
+on:
+  push:
+    branches: [main]
+    paths: ["deploy/helm/**", ".github/workflows/helm.yml"]
+  pull_request:
+    paths: ["deploy/helm/**", ".github/workflows/helm.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+
+      - name: helm lint
+        run: helm lint deploy/helm/ytmp3
+
+      - name: helm template
+        run: helm template ytmp3 deploy/helm/ytmp3 -n team3-ns > rendered.yaml
+
+      - name: kubeconform
+        run: |
+          docker run --rm -v "$PWD:/w" ghcr.io/yannh/kubeconform:latest \\
+            -strict -summary \\
+            -schema-location default \\
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \\
+            /w/rendered.yaml

@@ -1,0 +1,74 @@
+{{- $fn := include "ytmp3.fullname" . -}}
+{{- $ctx := dict "root" . "component" "jobs" -}}
+{{- $v := .Values.jobs -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-jobs
+  labels:
+    {{- include "ytmp3.componentLabels" $ctx | nindent 4 }}
+spec:
+  {{- if not $v.autoscaling.enabled }}
+  replicas: {{ $v.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      {{- include "ytmp3.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ytmp3.componentLabels" $ctx | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      {{- include "ytmp3.podCommon" $ctx | nindent 6 }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: jobs
+          image: {{ include "ytmp3.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: grpc
+              containerPort: 9090
+          envFrom:
+            - configMapRef: {name: {{ $fn }}-config}
+            - secretRef: {name: {{ $fn }}-s3}
+          env:
+            - {name: GRPC_ADDR, value: ":9090"}
+            - {name: KAFKA_GROUP, value: jobs}
+            - {name: PRESIGN_TTL, value: {{ $v.presignTTL | quote }}}
+          resources:
+            {{- toYaml $v.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          startupProbe:
+            grpc: {port: 9090, service: liveness}
+            periodSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            grpc: {port: 9090}
+            periodSeconds: 5
+          livenessProbe:
+            grpc: {port: 9090, service: liveness}
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fn }}-jobs
+  labels:
+    {{- include "ytmp3.componentLabels" $ctx | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "ytmp3.selector" $ctx | nindent 4 }}
+  ports:
+    - name: grpc
+      port: 9090
+      targetPort: grpc
+      appProtocol: grpc

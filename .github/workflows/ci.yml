@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore: ["deploy/**", "docs/**", "**.md"]
   pull_request:
+    paths-ignore: ["deploy/**", "docs/**", "**.md"]
   workflow_dispatch:
 
 concurrency:
@@ -91,3 +93,32 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           echo "${{ steps.meta.outputs.tags }}" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: deploy-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Bump image tag
+        run: |
+          TAG="sha-${GITHUB_SHA::7}"
+          sed -i -E "s/^(  tag: ).*/\1${TAG}/" deploy/helm/ytmp3/values.yaml
+          grep -q "^  tag: ${TAG}$" deploy/helm/ytmp3/values.yaml
+          if git diff --quiet; then echo "Tag already ${TAG}"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(deploy): images ${TAG} [skip ci]"
+          for i in 1 2 3; do
+            git push origin HEAD:main && break
+            git pull --rebase origin main
+          done
+          echo "Deployed tag: \`${TAG}\`" >> "$GITHUB_STEP_SUMMARY"

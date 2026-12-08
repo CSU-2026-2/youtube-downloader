@@ -1,0 +1,16 @@
+{{- $fn := include "ytmp3.fullname" . -}}
+{{- range $c := list "gateway" "jobs" }}
+{{- $v := index $.Values $c }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $fn }}-{{ $c }}
+  labels:
+    {{- include "ytmp3.componentLabels" (dict "root" $ "component" $c) | nindent 4 }}
+spec:
+  minAvailable: {{ $v.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "ytmp3.selector" (dict "root" $ "component" $c) | nindent 6 }}
+{{- end }}
