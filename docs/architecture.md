@@ -7,7 +7,7 @@
 
 ```mermaid
 flowchart LR
-    U["Браузер"] -->|"HTTPS"| I["Ingress"]
+    U["Браузер"] -->|"HTTPS"| I["Envoy Gateway<br/>HTTPRoute, TLS"]
     I --> G["gateway<br/>HTTP, JWT, UI"]
     G -->|"gRPC<br/>retry + circuit breaker"| J["jobs<br/>gRPC"]
     J -->|"ytmp3.download.requested"| K{{"Kafka"}}

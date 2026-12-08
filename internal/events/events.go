@@ -22,11 +22,19 @@ const (
 
 // DownloadRequested — команда воркеру: скачать ролик и сконвертировать в mp3.
 type DownloadRequested struct {
-	JobID       string    `json:"job_id"`
-	VideoID     string    `json:"video_id"`
-	SourceURL   string    `json:"source_url"`
-	BitrateKbps int       `json:"bitrate_kbps"`
+	JobID       string `json:"job_id"`
+	VideoID     string `json:"video_id"`
+	SourceURL   string `json:"source_url"`
+	BitrateKbps int    `json:"bitrate_kbps"`
+	// ObjectKey — куда воркер должен положить mp3 (решает jobs, см. ObjectKey()).
+	ObjectKey   string    `json:"object_key"`
 	RequestedAt time.Time `json:"requested_at"`
+}
+
+// ObjectKey — ключ mp3 в S3. Один и тот же ролик с тем же битрейтом
+// всегда лежит по одному ключу, это и есть кэш повторных запросов.
+func ObjectKey(videoID string, bitrateKbps int) string {
+	return fmt.Sprintf("mp3/%s_%d.mp3", videoID, bitrateKbps)
 }
 
 // StatusType — тип события о ходе обработки.
@@ -54,8 +62,8 @@ type DownloadStatus struct {
 }
 
 func (e DownloadRequested) Validate() error {
-	if e.JobID == "" || e.VideoID == "" {
-		return fmt.Errorf("download requested: job_id and video_id are required")
+	if e.JobID == "" || e.VideoID == "" || e.ObjectKey == "" {
+		return fmt.Errorf("download requested: job_id, video_id and object_key are required")
 	}
 	return nil
 }

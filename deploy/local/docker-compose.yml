@@ -19,17 +19,24 @@ services:
       KAFKA_NUM_PARTITIONS: 3
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address :9001
-    ports: ["9000:9000", "9001:9001"]
-    environment:
-      MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio-local-pass
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=128
+    ports: ["8333:8333"]
+    configs:
+      - source: s3-identities
+        target: /etc/seaweedfs/s3.json
 
-  minio-init:
-    image: minio/mc:latest
-    depends_on: [minio]
+  s3-init:
+    image: chrislusf/seaweedfs:latest
+    depends_on: [s3]
+    restart: on-failure
     entrypoint: >
-      sh -c "sleep 3 && mc alias set local http://minio:9000 minio minio-local-pass &&
-             mc mb -p local/ytmp3-local"
+      sh -c "sleep 5 && echo 's3.bucket.create -name ytmp3-local' | weed shell -master=s3:9333"
+
+configs:
+  s3-identities:
+    content: |
+      {"identities": [{"name": "local",
+        "credentials": [{"accessKey": "local-access", "secretKey": "local-secret"}],
+        "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}

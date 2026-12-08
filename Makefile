@@ -21,7 +21,7 @@ build:
 		if [ -d cmd/$$s ]; then go build -o bin/$$s ./cmd/$$s || exit 1; fi; \
 	done
 
-## up/down: локальная инфраструктура (Kafka, MinIO) в Docker
+## up/down: локальная инфраструктура (Kafka, S3 на SeaweedFS) в Docker
 up:
 	docker compose -f deploy/local/docker-compose.yml up -d
 
