@@ -1,0 +1,20 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: ytmp3-jobs-s3-loss
+  namespace: team3-ns
+spec:
+  action: loss
+  mode: all
+  duration: 2m
+  selector:
+    namespaces: [team3-ns]
+    labelSelectors:
+      app.kubernetes.io/instance: ytmp3
+      app.kubernetes.io/name: jobs
+  loss:
+    loss: "100"
+    correlation: "100"
+  direction: to
+  externalTargets:
+    - s3.regru.cloud

@@ -1,0 +1,13 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: ytmp3-jobs-pod-kill
+  namespace: team3-ns
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces: [team3-ns]
+    labelSelectors:
+      app.kubernetes.io/instance: ytmp3
+      app.kubernetes.io/name: jobs
