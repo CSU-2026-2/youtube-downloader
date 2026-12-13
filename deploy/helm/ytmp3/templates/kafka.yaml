@@ -49,6 +49,7 @@ spec:
       labels:
         {{- include "ytmp3.componentLabels" $ctx | nindent 8 }}
     spec:
+      serviceAccountName: {{ $fn }}-kafka
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 60
