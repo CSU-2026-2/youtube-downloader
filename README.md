@@ -5,6 +5,9 @@
 
 - Архитектура: [docs/architecture.md](docs/architecture.md)
 - Развёртывание (Helm, Argo CD, секреты, квота): [docs/deploy.md](docs/deploy.md)
+- Безопасность (RBAC, секреты): [docs/security.md](docs/security.md)
+- Нагрузочное тестирование: [docs/loadtest.md](docs/loadtest.md)
+- Chaos Mesh: [docs/chaos.md](docs/chaos.md)
 - Сайт: https://team3.kubepractice.ru
 
 ## Структура
@@ -24,6 +27,8 @@ internal/youtube/ валидация ссылок YouTube
 internal/retry/   повторы с экспоненциальной задержкой
 internal/config/  чтение настроек из переменных окружения
 deploy/helm/ytmp3 Helm-чарт всего приложения (сервисы, Kafka, секреты, HPA/KEDA, HTTPRoute)
+deploy/chaos/     эксперименты Chaos Mesh (применяются вручную)
+deploy/loadtest/  сценарии нагрузочного теста k6
 deploy/local/     docker-compose и переменные для локальной разработки
 Dockerfile        образы всех сервисов (targets: gateway, jobs, downloader)
 .github/workflows CI: тесты, сборка и публикация образов в GHCR
